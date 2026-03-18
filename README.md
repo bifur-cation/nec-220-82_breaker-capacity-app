@@ -3,6 +3,8 @@
 Full-stack tool for sizing EV chargers and analyzing electrical capacity
 for both single-family homes and multifamily buildings.
 
+Software is offered for demostration and knowledge as is and with no warranty. The creators are not responsible for the accuracy, results, or usage in any real wiring scenarios.
+
 ---
 
 ## Features
@@ -22,7 +24,10 @@ for both single-family homes and multifamily buildings.
 
 ## Quick Start
 
-### 1. Install dependencies
+### 1. Install python dependencies
+
+Download and install python 3
+(Recommended) Create and activate a virtual environment in the repository.
 
 ```bash
 pip install -r requirements.txt
