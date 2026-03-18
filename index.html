@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EVSE Load Calculator — NEC 220.82</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne+Mono&family=DM+Sans:wght@300;400;500;700&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0e14;
+  --surface: #111520;
+  --surface2: #171d2e;
+  --border: #1e2740;
+  --border2: #2a3554;
+  --accent: #00d4ff;
+  --accent2: #00ff9d;
+  --warn: #ffb347;
+  --danger: #ff4d6d;
+  --text: #c8d8f0;
+  --text2: #6b82b0;
+  --text3: #3d4f78;
+  --mono: 'Syne Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --cond: 'Barlow Condensed', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.02) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── Header ── */
+header {
+  position: relative;
+  padding: 24px 40px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: linear-gradient(180deg, rgba(0,212,255,0.04) 0%, transparent 100%);
+}
+
+.logo-mark {
+  width: 44px; height: 44px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 18px;
+  color: var(--accent);
+  text-shadow: 0 0 12px var(--accent);
+  flex-shrink: 0;
+}
+
+header h1 {
+  font-family: var(--cond);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+header p {
+  font-size: 11px;
+  color: var(--text2);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-family: var(--mono);
+}
+
+.server-status {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--text2);
+}
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--text3);
+  transition: background 0.4s;
+}
+.status-dot.online { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+.status-dot.offline { background: var(--danger); }
+
+/* ── Layout ── */
+.app {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: calc(100vh - 80px);
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Nav ── */
+nav {
+  border-right: 1px solid var(--border);
+  padding: 24px 0;
+  background: rgba(17,21,32,0.8);
+  backdrop-filter: blur(10px);
+  position: sticky;
+  top: 0;
+  height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+
+.nav-section {
+  margin-bottom: 8px;
+}
+
+.nav-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text3);
+  padding: 12px 20px 6px;
+}
+
+.nav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: var(--cond);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text2);
+  text-align: left;
+  transition: all 0.15s;
+  border-left: 2px solid transparent;
+}
+
+.nav-btn:hover { color: var(--text); background: rgba(0,212,255,0.04); }
+
+.nav-btn.active {
+  color: var(--accent);
+  border-left-color: var(--accent);
+  background: rgba(0,212,255,0.06);
+}
+
+.nav-icon {
+  width: 16px; height: 16px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+/* ── Main content ── */
+main {
+  padding: 32px 40px;
+  max-width: 900px;
+}
+
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── Page titles ── */
+.page-title {
+  font-family: var(--cond);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.page-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+  letter-spacing: 0.1em;
+  margin-bottom: 28px;
+}
+
+/* ── Cards / sections ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-bottom: 16px;
+}
+
+.card-title {
+  font-family: var(--cond);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  background: var(--accent);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* ── Form elements ── */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.form-grid.single { grid-template-columns: 1fr; }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field label {
+  font-size: 10px;
+  font-family: var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+
+.field input, .field select {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 5px;
+  padding: 8px 12px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.field input:focus, .field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0,212,255,0.1);
+}
+
+.field input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.check-field input { width: 15px; height: 15px; }
+
+.check-field label {
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 5px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--cond);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #000;
+}
+.btn-primary:hover { background: #33ddff; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,212,255,0.3); }
+
+.btn-secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.btn-secondary:hover { background: rgba(0,212,255,0.1); }
+
+.btn-danger {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 11px;
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  align-items: center;
+}
+
+/* ── Results ── */
+.result-panel {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 20px;
+  display: none;
+}
+
+.result-panel.visible { display: block; }
+
+.result-header {
+  padding: 12px 20px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--cond);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+}
+
+.result-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+.result-cell {
+  background: var(--surface);
+  padding: 14px 18px;
+}
+
+.result-cell .label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text2);
+  margin-bottom: 4px;
+}
+
+.result-cell .value {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.result-cell .value.accent { color: var(--accent); }
+.result-cell .value.good { color: var(--accent2); }
+.result-cell .value.warn { color: var(--warn); }
+.result-cell .value.danger { color: var(--danger); }
+
+.evse-badge {
+  margin: 20px;
+  padding: 16px 20px;
+  border-radius: 6px;
+  border-left: 4px solid;
+  font-family: var(--cond);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.evse-badge.l2 {
+  background: rgba(0,255,157,0.06);
+  border-color: var(--accent2);
+  color: var(--accent2);
+}
+
+.evse-badge.l1 {
+  background: rgba(255,179,71,0.06);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.evse-badge.none {
+  background: rgba(255,77,109,0.06);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.evse-badge .sub {
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 4px;
+  opacity: 0.8;
+}
+
+.notes-list {
+  padding: 12px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note-item {
+  font-size: 12px;
+  color: var(--text2);
+  padding-left: 16px;
+  position: relative;
+  line-height: 1.5;
+}
+
+.note-item::before {
+  content: '›';
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+}
+
+/* ── Breaker table ── */
+.breaker-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.breaker-table th {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text3);
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.breaker-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.breaker-table tr:last-child td { border-bottom: none; }
+
+.breaker-table td input,
+.breaker-table td select {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 4px 8px;
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--sans);
+  width: 100%;
+  outline: none;
+}
+
+.breaker-table td input[type="checkbox"] {
+  width: 14px; height: 14px;
+  accent-color: var(--accent);
+}
+
+/* ── Divider ── */
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 20px 0;
+}
+
+/* ── Loading ── */
+.loading {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  color: var(--text2);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 10px 0;
+}
+
+.loading.visible { display: flex; }
+
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Error ── */
+.error-box {
+  background: rgba(255,77,109,0.08);
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--danger);
+  font-family: var(--mono);
+  margin-top: 12px;
+  display: none;
+}
+.error-box.visible { display: block; }
+
+/* ── Wire gauge visual ── */
+.gauge-bar {
+  height: 8px;
+  background: var(--surface2);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 4px 0;
+}
+
+.gauge-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.6s ease;
+}
+
+/* ── Pathway cards ── */
+.pathway-card {
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.pathway-header {
+  padding: 10px 16px;
+  background: var(--surface2);
+  font-family: var(--cond);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pathway-body { padding: 14px 16px; }
+
+.pathway-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pathway-row:last-child { border-bottom: none; }
+
+.pathway-row .k { color: var(--text2); font-family: var(--mono); font-size: 10px; }
+.pathway-row .v { font-family: var(--mono); font-size: 13px; color: var(--text); }
+
+/* ── Unit tabs (multifamily) ── */
+.unit-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.unit-tab {
+  padding: 5px 14px;
+  border-radius: 4px;
+  border: 1px solid var(--border2);
+  background: none;
+  color: var(--text2);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  transition: all 0.15s;
+}
+
+.unit-tab.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0,212,255,0.08);
+}
+
+.unit-panel { display: none; }
+.unit-panel.active { display: block; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* ── Responsive ── */
+@media (max-width: 700px) {
+  .app { grid-template-columns: 1fr; }
+  nav { position: static; height: auto; display: flex; flex-wrap: wrap; padding: 8px; border-right: none; border-bottom: 1px solid var(--border); }
+  .nav-btn { width: auto; border-left: none; border-bottom: 2px solid transparent; }
+  .nav-btn.active { border-bottom-color: var(--accent); border-left-color: transparent; }
+  .nav-label { display: none; }
+  main { padding: 20px; }
+  .form-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">⚡</div>
+  <div>
+    <h1>EVSE Load Calculator</h1>
+    <p>NEC 220.82 / 220.84 — Dwelling &amp; Multifamily</p>
+  </div>
+  <div class="server-status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Connecting…</span>
+  </div>
+</header>
+
+<div class="app">
+  <nav>
+    <div class="nav-section">
+      <div class="nav-label">Single Family</div>
+      <button class="nav-btn active" data-page="sf-evse">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        EVSE Sizing
+      </button>
+      <button class="nav-btn" data-page="wire">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        Wire Sizing
+      </button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Multifamily</div>
+      <button class="nav-btn" data-page="mf-demand">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+        Building Demand
+      </button>
+      <button class="nav-btn" data-page="upgrade">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+        Upgrade Pathways
+      </button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Reference</div>
+      <button class="nav-btn" data-page="reference">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        NEC Tables
+      </button>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ── Page: Single Family EVSE ── -->
+    <div class="page active" id="page-sf-evse">
+      <div class="page-title">EVSE Sizing</div>
+      <div class="page-sub">NEC 220.82 Single-Dwelling Load Calculation</div>
+
+      <div class="card">
+        <div class="card-title">Dwelling Information</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Square Footage</label>
+            <input type="number" id="sf-sqft" value="1800" min="100">
+          </div>
+          <div class="field">
+            <label>Main Breaker (A)</label>
+            <input type="number" id="sf-main" value="200" min="60" max="1200">
+          </div>
+          <div class="field">
+            <label>Panel Slots (total)</label>
+            <input type="number" id="sf-slots" value="40" min="10">
+          </div>
+          <div class="field">
+            <label>Spare/Empty Slots</label>
+            <input type="number" id="sf-spare" value="4" min="0">
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="form-grid">
+          <div>
+            <div class="check-field">
+              <input type="checkbox" id="sf-heat" onchange="toggleHeat()">
+              <label for="sf-heat">Electric Heat (not gas)</label>
+            </div>
+            <div class="field" id="sf-heat-field" style="display:none;margin-top:4px">
+              <label>Heat Load (W)</label>
+              <input type="number" id="sf-heat-w" value="10000">
+            </div>
+          </div>
+          <div>
+            <div class="check-field">
+              <input type="checkbox" id="sf-ac" checked onchange="toggleAC()">
+              <label for="sf-ac">Central Air Conditioning</label>
+            </div>
+            <div class="field" id="sf-ac-field" style="margin-top:4px">
+              <label>AC Load (W)</label>
+              <input type="number" id="sf-ac-w" value="5000">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Panel Breakers</div>
+        <table class="breaker-table" id="sf-breaker-table">
+          <thead>
+            <tr>
+              <th>Label</th><th>Amps</th><th>Voltage</th><th>In Use</th><th>Spare</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="sf-breakers"></tbody>
+        </table>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" onclick="addBreaker('sf')">+ Add Breaker</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadDefaultBreakers()">Load Typical Residential</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Fixed Appliances</div>
+        <table class="breaker-table" id="sf-appliance-table">
+          <thead><tr><th>Name</th><th>Watts</th><th></th></tr></thead>
+          <tbody id="sf-appliances"></tbody>
+        </table>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" onclick="addAppliance()">+ Add Appliance</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadDefaultAppliances()">Load Typical Appliances</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="calcSF()">⚡ Calculate EVSE</button>
+        <div class="loading" id="sf-loading"><div class="spinner"></div>Calculating…</div>
+      </div>
+      <div class="error-box" id="sf-error"></div>
+
+      <div class="result-panel" id="sf-result">
+        <div class="result-header">🔋 NEC 220.82 Load Calculation Results</div>
+
+        <div class="result-grid three" id="sf-demand-grid"></div>
+
+        <div class="divider" style="margin:0"></div>
+
+        <div class="result-grid" id="sf-cap-grid"></div>
+
+        <div id="sf-evse-badge"></div>
+        <div class="notes-list" id="sf-notes"></div>
+      </div>
+    </div>
+
+    <!-- ── Page: Wire Sizing ── -->
+    <div class="page" id="page-wire">
+      <div class="page-title">Wire Sizing</div>
+      <div class="page-sub">Minimize voltage sag — target ≤ 150 mΩ line resistance</div>
+
+      <div class="card">
+        <div class="card-title">Circuit Parameters</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>EVSE Charging Amps</label>
+            <input type="number" id="w-amps" value="48" min="8" max="200">
+          </div>
+          <div class="field">
+            <label>Circuit Voltage</label>
+            <select id="w-voltage">
+              <option value="120">120 V (L1)</option>
+              <option value="240" selected>240 V (L2)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Cable Run — One-Way (ft)</label>
+            <input type="number" id="w-run" value="60" min="1">
+          </div>
+          <div class="field">
+            <label>Max Resistance (mΩ)</label>
+            <input type="number" id="w-maxr" value="150" min="10">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="calcWire()">Calculate Wire Gauge</button>
+          <div class="loading" id="w-loading"><div class="spinner"></div></div>
+        </div>
+        <div class="error-box" id="w-error"></div>
+      </div>
+
+      <div class="result-panel" id="w-result">
+        <div class="result-header">📐 Wire Sizing Result</div>
+        <div class="result-grid three" id="w-grid"></div>
+
+        <div style="padding:16px 20px">
+          <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.12em;color:var(--text2);margin-bottom:6px">RESISTANCE VS LIMIT</div>
+          <div class="gauge-bar">
+            <div class="gauge-fill" id="w-gauge" style="width:0%"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:3px">
+            <span>0 mΩ</span>
+            <span id="w-gauge-label">— / —</span>
+          </div>
+        </div>
+
+        <div class="notes-list" id="w-notes"></div>
+      </div>
+
+      <div class="card" style="margin-top:24px">
+        <div class="card-title">NEC Wire Ampacity & Resistance Reference</div>
+        <table class="breaker-table">
+          <thead><tr><th>AWG</th><th>Ampacity (A)</th><th>Resistance (mΩ/ft)</th><th>R @ 50 ft RT</th><th>R @ 100 ft RT</th></tr></thead>
+          <tbody id="wire-ref-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Page: Multifamily Building Demand ── -->
+    <div class="page" id="page-mf-demand">
+      <div class="page-title">Building Demand</div>
+      <div class="page-sub">NEC 220.84 Multifamily Diversity Factor Analysis</div>
+
+      <div class="card">
+        <div class="card-title">Building Configuration</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Number of Units</label>
+            <input type="number" id="mf-units" value="8" min="2" max="200" onchange="buildUnitTabs()">
+          </div>
+          <div class="field">
+            <label>Main Breaker (A)</label>
+            <input type="number" id="mf-main" value="400" min="100">
+          </div>
+          <div class="field">
+            <label>Main Panel Slots</label>
+            <input type="number" id="mf-slots" value="60">
+          </div>
+          <div class="field">
+            <label>Spare Main Panel Slots</label>
+            <input type="number" id="mf-spare" value="10">
+          </div>
+          <div class="field">
+            <label>House / Common Area Load (kVA)</label>
+            <input type="number" id="mf-house" value="20" min="0">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Dwelling Units</div>
+        <div id="mf-tabs" class="unit-tabs"></div>
+        <div id="mf-unit-panels"></div>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" onclick="buildUnitTabs()">↺ Rebuild Unit Tabs</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="calcMF()">📊 Calculate Building Demand</button>
+        <div class="loading" id="mf-loading"><div class="spinner"></div>Calculating…</div>
+      </div>
+      <div class="error-box" id="mf-error"></div>
+
+      <div class="result-panel" id="mf-result">
+        <div class="result-header">🏢 Building Demand Summary</div>
+        <div class="result-grid three" id="mf-sum-grid"></div>
+        <div class="divider" style="margin:0"></div>
+        <div style="padding:16px 20px">
+          <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.12em;color:var(--text2);margin-bottom:8px">PER-UNIT DEMAND</div>
+          <table class="breaker-table" id="mf-unit-table">
+            <thead><tr><th>Unit</th><th>Demand VA</th><th>Demand A</th></tr></thead>
+            <tbody id="mf-unit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Page: Upgrade Pathways ── -->
+    <div class="page" id="page-upgrade">
+      <div class="page-title">Upgrade Pathways</div>
+      <div class="page-sub">Three strategies to add EVSE circuits to a multifamily building</div>
+
+      <div class="card">
+        <div class="card-title">EVSE Requirements</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>EVSE Amps Per Station</label>
+            <input type="number" id="up-evse-amps" value="40" min="16" max="80">
+          </div>
+          <div class="field">
+            <label>Number of EVSE Stations Desired</label>
+            <input type="number" id="up-stations" value="8" min="1">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Building Panel</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Main Breaker (A)</label>
+            <input type="number" id="up-main" value="400">
+          </div>
+          <div class="field">
+            <label>Spare Main Panel Slots</label>
+            <input type="number" id="up-spare" value="6">
+          </div>
+          <div class="field">
+            <label>House Load (kVA)</label>
+            <input type="number" id="up-house" value="15">
+          </div>
+          <div class="field">
+            <label>Number of Units</label>
+            <input type="number" id="up-units" value="8" onchange="buildUpgradeTabs()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Dwelling Units (quick entry)</div>
+        <div id="up-unit-panels"></div>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" onclick="buildUpgradeTabs()">↺ Reset Unit Forms</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="calcUpgrade()">🔌 Analyze Upgrade Pathways</button>
+        <div class="loading" id="up-loading"><div class="spinner"></div>Analyzing…</div>
+      </div>
+      <div class="error-box" id="up-error"></div>
+
+      <div class="result-panel" id="up-result">
+        <div class="result-header">🛤 Upgrade Pathway Analysis</div>
+        <div style="padding:16px 20px" id="up-summary"></div>
+        <div style="padding:0 20px 20px" id="up-pathways"></div>
+      </div>
+    </div>
+
+    <!-- ── Page: Reference ── -->
+    <div class="page" id="page-reference">
+      <div class="page-title">NEC Reference</div>
+      <div class="page-sub">Tables and demand factors used in this calculator</div>
+
+      <div class="card">
+        <div class="card-title">NEC 220.82(B) Demand Factors</div>
+        <table class="breaker-table">
+          <thead><tr><th>Load Component</th><th>Demand Factor</th></tr></thead>
+          <tbody>
+            <tr><td>First 10 kVA of total load</td><td>100%</td></tr>
+            <tr><td>Remainder over 10 kVA</td><td>40%</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">NEC 220.84 Multifamily Demand Factors</div>
+        <table class="breaker-table" id="mf-demand-table">
+          <thead><tr><th>Number of Units</th><th>Demand Factor</th></tr></thead>
+          <tbody id="mf-demand-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">NEC 625.42 – EVSE Circuit Requirements</div>
+        <table class="breaker-table">
+          <thead><tr><th>Parameter</th><th>Requirement</th></tr></thead>
+          <tbody>
+            <tr><td>Continuous load factor</td><td>EVSE is 100% continuous — breaker must be 125% of EVSE amps</td></tr>
+            <tr><td>L1 max amperage</td><td>16 A @ 120 V ≈ 1.9 kW</td></tr>
+            <tr><td>L2 typical range</td><td>16–80 A @ 240 V (3.8–19.2 kW)</td></tr>
+            <tr><td>DCFC</td><td>100 A+ @ 480 V+ DC (50–350+ kW)</td></tr>
+            <tr><td>Dedicated circuit required</td><td>Yes — EVSE must be on a dedicated branch circuit</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Wire Resistance Target</div>
+        <table class="breaker-table">
+          <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Recommended max line resistance</td><td>100–150 mΩ (round-trip)</td></tr>
+            <tr><td>Source</td><td>NEC Table 9 (Chapter 9), 75°C copper in conduit</td></tr>
+            <tr><td>Round-trip length</td><td>2 × one-way run (hot + return)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── Configuration ──
+const SERVER = (localStorage.getItem('evse_server') || 'http://localhost:8000').replace(/\/$/, '');
+
+// ── Wire table (client-side mirror for reference tab) ──
+const WIRE_TABLE = [
+  {awg:'14', r:3.07,  amp:15},
+  {awg:'12', r:1.93,  amp:20},
+  {awg:'10', r:1.21,  amp:30},
+  {awg:'8',  r:0.764, amp:50},
+  {awg:'6',  r:0.481, amp:65},
+  {awg:'4',  r:0.302, amp:85},
+  {awg:'3',  r:0.240, amp:100},
+  {awg:'2',  r:0.190, amp:115},
+  {awg:'1',  r:0.151, amp:130},
+  {awg:'1/0',r:0.120, amp:150},
+  {awg:'2/0',r:0.0948,amp:175},
+  {awg:'3/0',r:0.0752,amp:200},
+  {awg:'4/0',r:0.0596,amp:230},
+];
+
+const MF_DEMAND = [
+  [3,45],[4,44],[5,43],[6,42],[7,41],[8,40],[9,39],[10,38],
+  [11,37],[12,36],[13,35],[14,34],[15,33],[16,32],[17,31],
+  [18,30],[19,29],[20,28],[25,22],[30,20],[62,18],
+];
+
+// ── Nav routing ──
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('page-' + btn.dataset.page).classList.add('active');
+  });
+});
+
+// ── Server status ──
+async function checkServer() {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  try {
+    const r = await fetch(SERVER + '/', {signal: AbortSignal.timeout(4000)});
+    if (r.ok) {
+      dot.className = 'status-dot online';
+      txt.textContent = 'Server online';
+    } else throw new Error();
+  } catch {
+    dot.className = 'status-dot offline';
+    txt.textContent = SERVER;
+  }
+}
+checkServer();
+
+// ── API helper ──
+async function api(endpoint, body) {
+  const r = await fetch(SERVER + endpoint, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail || r.statusText);
+  return data;
+}
+
+// ── Loading helpers ──
+function setLoading(id, on) {
+  document.getElementById(id).classList.toggle('visible', on);
+}
+function setError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg || '';
+  el.classList.toggle('visible', !!msg);
+}
+
+// ── Breaker management ──
+let sfBreakerCount = 0;
+function addBreaker(prefix) {
+  const tbody = document.getElementById(prefix + '-breakers');
+  const id = sfBreakerCount++;
+  const tr = document.createElement('tr');
+  tr.id = `br-${prefix}-${id}`;
+  tr.innerHTML = `
+    <td><input value="Circuit" style="width:100px"></td>
+    <td><input type="number" value="20" style="width:60px"></td>
+    <td><select style="width:75px"><option value="240">240V</option><option value="120">120V</option></select></td>
+    <td style="text-align:center"><input type="checkbox" checked></td>
+    <td style="text-align:center"><input type="checkbox"></td>
+    <td><button class="btn btn-danger" onclick="this.closest('tr').remove()">×</button></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function getBreakers(prefix) {
+  const rows = document.querySelectorAll(`#${prefix}-breakers tr`);
+  return Array.from(rows).map(tr => {
+    const inputs = tr.querySelectorAll('input, select');
+    return {
+      label: inputs[0].value,
+      amps: parseInt(inputs[1].value) || 0,
+      voltage: parseInt(inputs[2].value),
+      in_use: inputs[3].checked,
+      is_spare: inputs[4].checked,
+      is_tandem: false,
+    };
+  });
+}
+
+const TYPICAL_BREAKERS = [
+  ['Range/Oven',50,240,true,false],['Dryer',30,240,true,false],
+  ['HVAC',40,240,true,false],['Water Heater',30,240,true,false],
+  ['Dishwasher',20,120,true,false],['Washer',20,120,true,false],
+  ['Lighting A',15,120,true,false],['Lighting B',15,120,true,false],
+  ['Receptacles 1',20,120,true,false],['Receptacles 2',20,120,true,false],
+  ['Spare 1',0,240,false,true],['Spare 2',0,240,false,true],
+];
+
+function loadDefaultBreakers() {
+  document.getElementById('sf-breakers').innerHTML = '';
+  TYPICAL_BREAKERS.forEach(([label,amps,volts,inUse,spare]) => {
+    const tbody = document.getElementById('sf-breakers');
+    const id = sfBreakerCount++;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input value="${label}" style="width:110px"></td>
+      <td><input type="number" value="${amps}" style="width:60px"></td>
+      <td><select style="width:75px">
+        <option value="240" ${volts===240?'selected':''}>240V</option>
+        <option value="120" ${volts===120?'selected':''}>120V</option>
+      </select></td>
+      <td style="text-align:center"><input type="checkbox" ${inUse?'checked':''}></td>
+      <td style="text-align:center"><input type="checkbox" ${spare?'checked':''}></td>
+      <td><button class="btn btn-danger" onclick="this.closest('tr').remove()">×</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── Appliance management ──
+function addAppliance() {
+  const tbody = document.getElementById('sf-appliances');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input value="Appliance" style="width:140px"></td>
+    <td><input type="number" value="1500" style="width:80px"></td>
+    <td><button class="btn btn-danger" onclick="this.closest('tr').remove()">×</button></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function loadDefaultAppliances() {
+  document.getElementById('sf-appliances').innerHTML = '';
+  [['Refrigerator',150],['Microwave',1200],['Garbage Disposal',800]].forEach(([name,w]) => {
+    const tbody = document.getElementById('sf-appliances');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input value="${name}" style="width:140px"></td>
+      <td><input type="number" value="${w}" style="width:80px"></td>
+      <td><button class="btn btn-danger" onclick="this.closest('tr').remove()">×</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function getAppliances() {
+  return Array.from(document.querySelectorAll('#sf-appliances tr')).map(tr => {
+    const inputs = tr.querySelectorAll('input');
+    return {name: inputs[0].value, watts: parseFloat(inputs[1].value)||0,
+            is_electric_heat:false, is_ac:false, is_motor:false};
+  });
+}
+
+function toggleHeat() {
+  document.getElementById('sf-heat-field').style.display =
+    document.getElementById('sf-heat').checked ? 'flex' : 'none';
+}
+function toggleAC() {
+  document.getElementById('sf-ac-field').style.display =
+    document.getElementById('sf-ac').checked ? 'flex' : 'none';
+}
+
+// ── Build unit payload ──
+function buildUnitPayload(prefix, unitId) {
+  return {
+    unit_id: unitId || null,
+    sq_ft: parseFloat(document.getElementById(prefix+'-sqft')?.value) || 1200,
+    panel: {
+      main_breaker_amps: parseInt(document.getElementById(prefix+'-pmain')?.value) || 100,
+      voltage: 240,
+      slots_total: 20,
+      breakers: getBreakers(prefix),
+    },
+    has_electric_heat: document.getElementById(prefix+'-heat')?.checked || false,
+    heat_watts: parseFloat(document.getElementById(prefix+'-heatw')?.value) || 0,
+    has_ac: document.getElementById(prefix+'-ac')?.checked || false,
+    ac_watts: parseFloat(document.getElementById(prefix+'-acw')?.value) || 5000,
+    appliances: [],
+    dwelling_type: 'single_family',
+  };
+}
+
+// ── Single-family calc ──
+function getSFUnit() {
+  return {
+    unit_id: null,
+    sq_ft: parseFloat(document.getElementById('sf-sqft').value),
+    panel: {
+      main_breaker_amps: parseInt(document.getElementById('sf-main').value),
+      voltage: 240,
+      slots_total: parseInt(document.getElementById('sf-slots').value),
+      breakers: [
+        ...getBreakers('sf'),
+        ...Array.from({length: parseInt(document.getElementById('sf-spare').value)},
+          (_,i) => ({label:`Spare ${i+1}`,amps:0,voltage:240,in_use:false,is_spare:true,is_tandem:false})),
+      ],
+    },
+    has_electric_heat: document.getElementById('sf-heat').checked,
+    heat_watts: parseFloat(document.getElementById('sf-heat-w').value)||0,
+    has_ac: document.getElementById('sf-ac').checked,
+    ac_watts: parseFloat(document.getElementById('sf-ac-w').value)||0,
+    appliances: getAppliances(),
+    dwelling_type: 'single_family',
+  };
+}
+
+async function calcSF() {
+  setError('sf-error','');
+  setLoading('sf-loading',true);
+  document.getElementById('sf-result').classList.remove('visible');
+  try {
+    const d = await api('/calc/size-evse', {unit: getSFUnit()});
+    renderSFResult(d);
+  } catch(e) {
+    setError('sf-error', e.message);
+  }
+  setLoading('sf-loading',false);
+}
+
+function cell(label, value, cls='') {
+  return `<div class="result-cell"><div class="label">${label}</div><div class="value ${cls}">${value}</div></div>`;
+}
+
+function renderSFResult(d) {
+  const dem = d.demand, cap = d.capacity, evse = d.evse_recommendation;
+  document.getElementById('sf-demand-grid').innerHTML =
+    cell('General Lighting', `${dem.general_lighting_va.toLocaleString()} VA`) +
+    cell('Small Appl. + Laundry', `${dem.small_appliance_laundry_va.toLocaleString()} VA`) +
+    cell('Fixed Appliances', `${dem.fixed_appliances_va.toLocaleString()} VA`) +
+    cell('After Demand Factor', `${dem.demand_va.toLocaleString()} VA`) +
+    cell('HVAC Load', `${dem.hvac_va.toLocaleString()} VA`) +
+    cell('TOTAL DEMAND', `${dem.total_demand_va.toLocaleString()} VA`, 'accent');
+
+  document.getElementById('sf-cap-grid').innerHTML =
+    cell('Main Breaker', `${cap.main_breaker_amps} A`) +
+    cell('Calculated Demand', `${cap.calculated_demand_amps} A`) +
+    cell('Headroom', `${cap.available_amps} A`, cap.available_amps>0?'good':'danger') +
+    cell('Available for EVSE (÷1.25)', `${cap.available_for_evse_amps} A`, cap.available_for_evse_amps>0?'accent':'danger');
+
+  const level = evse.recommended_level;
+  const badgeClass = level==='L2'?'l2':level==='L1'?'l1':'none';
+  let badgeText = level || 'No Fit';
+  let badgeSub = evse.notes[0] || '';
+  if (level) {
+    const kw = (evse.recommended_evse_amps * (level==='L2'?240:120)/1000).toFixed(1);
+    badgeSub = `${evse.recommended_breaker_amps}A breaker  ·  ${evse.recommended_evse_amps}A EVSE  ·  ${kw} kW`;
+  }
+  document.getElementById('sf-evse-badge').innerHTML =
+    `<div class="evse-badge ${badgeClass}">
+      ${level ? `<span style="opacity:0.6;font-size:13px">Recommended Level: </span>${badgeText}` : badgeText}
+      <div class="sub">${badgeSub}</div>
+    </div>`;
+
+  document.getElementById('sf-notes').innerHTML =
+    evse.notes.map(n=>`<div class="note-item">${n}</div>`).join('');
+
+  document.getElementById('sf-result').classList.add('visible');
+}
+
+// ── Wire calc ──
+async function calcWire() {
+  setError('w-error','');
+  setLoading('w-loading',true);
+  document.getElementById('w-result').classList.remove('visible');
+  try {
+    const d = await api('/calc/size-wire', {
+      evse_amps: parseInt(document.getElementById('w-amps').value),
+      run_length_ft: parseFloat(document.getElementById('w-run').value),
+      max_resistance_mohm: parseFloat(document.getElementById('w-maxr').value),
+      voltage: parseInt(document.getElementById('w-voltage').value),
+    });
+    renderWireResult(d);
+  } catch(e) {
+    setError('w-error', e.message);
+  }
+  setLoading('w-loading',false);
+}
+
+function renderWireResult(d) {
+  const pct = Math.min(100,(d.total_resistance_mohm/d.max_allowed_resistance_mohm)*100);
+  const ok = d.feasible;
+  document.getElementById('w-grid').innerHTML =
+    cell('Recommended AWG', d.recommended_awg, 'accent') +
+    cell('Ampacity', `${d.ampacity_a} A`) +
+    cell('Voltage Drop', `${d.voltage_drop_volts} V (${d.voltage_drop_pct}%)`, d.voltage_drop_pct>3?'warn':'good') +
+    cell('Total Resistance', `${d.total_resistance_mohm} mΩ`, ok?'good':'danger') +
+    cell('Resistance / ft', `${d.resistance_per_ft_mohm} mΩ/ft`) +
+    cell('Round-Trip Length', `${d.round_trip_ft} ft`);
+
+  const fill = document.getElementById('w-gauge');
+  fill.style.width = pct+'%';
+  fill.style.background = ok ? 'var(--accent2)' : 'var(--danger)';
+  document.getElementById('w-gauge-label').textContent =
+    `${d.total_resistance_mohm} mΩ / ${d.max_allowed_resistance_mohm} mΩ`;
+
+  document.getElementById('w-notes').innerHTML = d.note
+    ? `<div class="note-item" style="color:var(--warn)">${d.note}</div>`
+    : `<div class="note-item">Wire sizing is within resistance limits. ✓</div>`;
+
+  document.getElementById('w-result').classList.add('visible');
+}
+
+// ── Populate wire reference table ──
+function buildWireRef() {
+  document.getElementById('wire-ref-table').innerHTML = WIRE_TABLE.map(w => {
+    const r50 = (w.r * 100).toFixed(1);   // 50ft one-way = 100ft RT
+    const r100 = (w.r * 200).toFixed(1);
+    const ok50 = w.r*100 <= 150 ? 'color:var(--accent2)' : 'color:var(--danger)';
+    const ok100 = w.r*200 <= 150 ? 'color:var(--accent2)' : 'color:var(--danger)';
+    return `<tr>
+      <td style="font-family:var(--mono);color:var(--accent)">${w.awg}</td>
+      <td>${w.amp}</td>
+      <td>${w.r}</td>
+      <td style="${ok50}">${r50} mΩ</td>
+      <td style="${ok100}">${r100} mΩ</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Populate MF demand factor reference ──
+function buildMFDemandRef() {
+  document.getElementById('mf-demand-tbody').innerHTML = MF_DEMAND.map(([u,f]) =>
+    `<tr><td>${u}</td><td>${f}%</td></tr>`
+  ).join('');
+}
+
+// ── Multifamily unit tab builder ──
+function buildUnitTabs() {
+  const n = parseInt(document.getElementById('mf-units').value) || 4;
+  const tabsEl = document.getElementById('mf-tabs');
+  const panelsEl = document.getElementById('mf-unit-panels');
+  tabsEl.innerHTML = '';
+  panelsEl.innerHTML = '';
+
+  for (let i = 1; i <= n; i++) {
+    const prefix = `mfu${i}`;
+    const btn = document.createElement('button');
+    btn.className = 'unit-tab' + (i===1?' active':'');
+    btn.textContent = `Unit ${i}`;
+    btn.onclick = () => {
+      document.querySelectorAll('#mf-tabs .unit-tab').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('#mf-unit-panels .unit-panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-'+prefix).classList.add('active');
+    };
+    tabsEl.appendChild(btn);
+    panelsEl.insertAdjacentHTML('beforeend', unitFormHTML(prefix, i));
+  }
+}
+
+function unitFormHTML(prefix, idx) {
+  return `
+  <div class="unit-panel ${idx===1?'active':''}" id="panel-${prefix}">
+    <div class="form-grid" style="margin-bottom:10px">
+      <div class="field"><label>Sq Ft</label><input id="${prefix}-sqft" type="number" value="1000"></div>
+      <div class="field"><label>Sub-Panel Main (A)</label><input id="${prefix}-pmain" type="number" value="100"></div>
+      <div class="field">
+        <div class="check-field"><input type="checkbox" id="${prefix}-heat"><label for="${prefix}-heat">Electric Heat</label></div>
+        <input id="${prefix}-heatw" type="number" value="8000" placeholder="Heat watts">
+      </div>
+      <div class="field">
+        <div class="check-field"><input type="checkbox" id="${prefix}-ac" checked><label for="${prefix}-ac">Central AC</label></div>
+        <input id="${prefix}-acw" type="number" value="4000" placeholder="AC watts">
+      </div>
+    </div>
+    <div style="font-size:10px;font-family:var(--mono);color:var(--text2);margin-bottom:6px;letter-spacing:0.12em">BREAKERS</div>
+    <table class="breaker-table"><thead><tr><th>Label</th><th>Amps</th><th>Voltage</th><th>In Use</th><th>Spare</th><th></th></tr></thead>
+    <tbody id="${prefix}-breakers"></tbody></table>
+    <div class="btn-row">
+      <button class="btn btn-secondary btn-sm" onclick="addBreaker('${prefix}')">+ Breaker</button>
+      <button class="btn btn-secondary btn-sm" onclick="loadTypicalForUnit('${prefix}')">Load Typical</button>
+    </div>
+  </div>`;
+}
+
+const TYPICAL_UNIT_BREAKERS = [
+  ['Range',50,240,true,false],['Dryer',30,240,true,false],
+  ['HVAC',30,240,true,false],['Water Heater',20,240,true,false],
+  ['Kitchen',20,120,true,false],['Lighting',15,120,true,false],
+  ['Recept.',20,120,true,false],['Spare',0,240,false,true],
+];
+
+function loadTypicalForUnit(prefix) {
+  const tbody = document.getElementById(prefix+'-breakers');
+  tbody.innerHTML = '';
+  TYPICAL_UNIT_BREAKERS.forEach(([label,amps,volts,inUse,spare]) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input value="${label}" style="width:90px"></td>
+      <td><input type="number" value="${amps}" style="width:55px"></td>
+      <td><select style="width:70px"><option value="240" ${volts===240?'selected':''}>240V</option><option value="120" ${volts===120?'selected':''}>120V</option></select></td>
+      <td style="text-align:center"><input type="checkbox" ${inUse?'checked':''}></td>
+      <td style="text-align:center"><input type="checkbox" ${spare?'checked':''}></td>
+      <td><button class="btn btn-danger" onclick="this.closest('tr').remove()">×</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── Multifamily building demand calc ──
+function getMFPayload() {
+  const n = parseInt(document.getElementById('mf-units').value) || 4;
+  const units = [];
+  for (let i = 1; i <= n; i++) {
+    const prefix = `mfu${i}`;
+    units.push(buildUnitPayload(prefix, `Unit-${i}`));
+  }
+  const spare = parseInt(document.getElementById('mf-spare').value)||0;
+  return {
+    units,
+    main_panel: {
+      main_breaker_amps: parseInt(document.getElementById('mf-main').value),
+      voltage: 240,
+      slots_total: parseInt(document.getElementById('mf-slots').value),
+      breakers: Array.from({length:spare},(_,i)=>({
+        label:`Spare ${i+1}`,amps:0,voltage:240,in_use:false,is_spare:true,is_tandem:false
+      })),
+    },
+    house_load_kva: parseFloat(document.getElementById('mf-house').value)||0,
+  };
+}
+
+async function calcMF() {
+  setError('mf-error','');
+  setLoading('mf-loading',true);
+  document.getElementById('mf-result').classList.remove('visible');
+  try {
+    const d = await api('/calc/building-demand', getMFPayload());
+    renderMFResult(d);
+  } catch(e) {
+    setError('mf-error', e.message);
+  }
+  setLoading('mf-loading',false);
+}
+
+function renderMFResult(d) {
+  document.getElementById('mf-sum-grid').innerHTML =
+    cell('Units', d.num_units) +
+    cell('Demand Factor', (d.demand_factor*100).toFixed(0)+'%') +
+    cell('Undiversified Load', (d.total_unit_va_undiversified/1000).toFixed(1)+' kVA') +
+    cell('Diversified Load', (d.diversified_unit_va/1000).toFixed(1)+' kVA') +
+    cell('House Loads', (d.house_load_va/1000).toFixed(1)+' kVA') +
+    cell('TOTAL DEMAND', (d.total_building_demand_va/1000).toFixed(1)+' kVA', 'accent');
+
+  document.getElementById('mf-unit-tbody').innerHTML = d.unit_demands.map(u =>
+    `<tr><td style="font-family:var(--mono)">${u.unit_id}</td>
+     <td>${u.total_demand_va.toLocaleString()}</td>
+     <td>${u.total_demand_amps}</td></tr>`
+  ).join('');
+
+  const avail = d.available_amps;
+  const availCell = `<div class="result-cell" style="grid-column:1/-1;background:${avail>0?'rgba(0,255,157,0.04)':'rgba(255,77,109,0.04)'};border-top:1px solid var(--border)">
+    <div class="label">Available Capacity</div>
+    <div class="value ${avail>0?'good':'danger'}">${d.available_va.toLocaleString()} VA  /  ${avail.toFixed(1)} A</div>
+  </div>`;
+  document.getElementById('mf-sum-grid').insertAdjacentHTML('beforeend', availCell);
+
+  document.getElementById('mf-result').classList.add('visible');
+}
+
+// ── Upgrade pathways ──
+function buildUpgradeTabs() {
+  const n = parseInt(document.getElementById('up-units').value) || 4;
+  const el = document.getElementById('up-unit-panels');
+  el.innerHTML = '';
+  for (let i = 1; i <= n; i++) {
+    const prefix = `upu${i}`;
+    el.insertAdjacentHTML('beforeend',
+      `<details style="margin-bottom:8px;border:1px solid var(--border);border-radius:5px">
+        <summary style="padding:8px 14px;cursor:pointer;font-family:var(--cond);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text2)">Unit ${i}</summary>
+        <div style="padding:12px 14px">${unitFormHTML(prefix, i).replace(`id="panel-${prefix}"`, `id="sub-panel-${prefix}"`)}</div>
+      </details>`
+    );
+  }
+}
+
+function getUpgradePayload() {
+  const n = parseInt(document.getElementById('up-units').value)||4;
+  const units = [];
+  for (let i=1;i<=n;i++) {
+    const prefix = `upu${i}`;
+    units.push(buildUnitPayload(prefix, `Unit-${i}`));
+  }
+  const spare = parseInt(document.getElementById('up-spare').value)||0;
+  return {
+    building: {
+      units,
+      main_panel: {
+        main_breaker_amps: parseInt(document.getElementById('up-main').value),
+        voltage: 240,
+        slots_total: 60,
+        breakers: Array.from({length:spare},(_,i)=>({
+          label:`Spare ${i+1}`,amps:0,voltage:240,in_use:false,is_spare:true,is_tandem:false
+        })),
+      },
+      house_load_kva: parseFloat(document.getElementById('up-house').value)||0,
+    },
+    evse_amps_per_unit: parseInt(document.getElementById('up-evse-amps').value),
+    units_to_serve: parseInt(document.getElementById('up-stations').value),
+    voltage: 240,
+  };
+}
+
+async function calcUpgrade() {
+  setError('up-error','');
+  setLoading('up-loading',true);
+  document.getElementById('up-result').classList.remove('visible');
+  try {
+    const d = await api('/calc/upgrade-pathways', getUpgradePayload());
+    renderUpgradeResult(d);
+  } catch(e) {
+    setError('up-error', e.message);
+  }
+  setLoading('up-loading',false);
+}
+
+function renderUpgradeResult(d) {
+  const pa = d.pathway_A_direct, pb = d.pathway_B_service_upgrade, pc = d.pathway_C_branch_splitter;
+
+  document.getElementById('up-summary').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--border);border-radius:6px;overflow:hidden;margin-bottom:16px">
+      ${cell('Requested Stations', d.requested_evse_circuits, 'accent')}
+      ${cell('EVSE Amps Each', d.evse_amps_each+' A')}
+      ${cell('Breaker Per Station', d.breaker_per_evse_amps+' A')}
+    </div>`;
+
+  const shortfallColor = pa.shortfall > 0 ? 'danger' : 'good';
+  document.getElementById('up-pathways').innerHTML = `
+    <div class="pathway-card">
+      <div class="pathway-header" style="color:var(--accent2)">
+        Pathway A — Add Breakers to Main Panel
+        <span style="font-size:16px">${pa.achievable_without_upgrade} circuits</span>
+      </div>
+      <div class="pathway-body">
+        <div class="pathway-row"><span class="k">Limited by capacity</span><span class="v">${pa.max_by_capacity} circuits</span></div>
+        <div class="pathway-row"><span class="k">Limited by spare slots</span><span class="v">${pa.max_by_spare_slots} circuits</span></div>
+        <div class="pathway-row"><span class="k">Achievable without upgrade</span><span class="v">${pa.achievable_without_upgrade} circuits</span></div>
+        <div class="pathway-row"><span class="k">Shortfall</span><span class="v" style="color:var(--${shortfallColor})">${pa.shortfall}</span></div>
+      </div>
+    </div>
+
+    <div class="pathway-card">
+      <div class="pathway-header" style="color:var(--warn)">Pathway B — Service Upgrade</div>
+      <div class="pathway-body">
+        ${pb.map(o=>`
+          <div class="pathway-row">
+            <span class="k">Upgrade to ${o.new_main_amps}A service</span>
+            <span class="v">+${o.additional_evse_circuits} more  (${o.total_evse_possible} total)</span>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="pathway-card">
+      <div class="pathway-header" style="color:var(--accent)">
+        Pathway C — Branch Splitter / Unit Tap
+        <span style="font-size:14px">${pc.eligible_unit_count} eligible units</span>
+      </div>
+      <div class="pathway-body">
+        ${pc.candidate_units.length ? pc.candidate_units.map(c=>`
+          <div class="pathway-row">
+            <span class="k">${c.unit_id}</span>
+            <span class="v">${c.available_amps} A avail → max ${c.can_support_evse_amps} A EVSE</span>
+          </div>`).join('') : '<div style="color:var(--text2);font-size:12px">No units with sufficient spare capacity.</div>'}
+        <div style="margin-top:10px;font-size:11px;color:var(--text2)">${pc.note}</div>
+      </div>
+    </div>`;
+
+  document.getElementById('up-result').classList.add('visible');
+}
+
+// ── Init ──
+loadDefaultBreakers();
+loadDefaultAppliances();
+buildWireRef();
+buildMFDemandRef();
+buildUnitTabs();
+buildUpgradeTabs();
+</script>
+</body>
+</html>
